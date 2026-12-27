@@ -223,11 +223,17 @@ def test_cisa_match(monkeypatch):
     from mifsut_scan import cisa
     doc = {"document": {"title": "lwIP stack", "tracking": {"id": "ICSA-26-001-01", "current_release_date": "2026-09-22T00:00:00Z"},
                         "references": []},
-           "product_tree": {"branches": [{"name": "Savannah", "branches": [{"name": "lwIP", "product": {"name": "lwIP 2.1.3"}}]}]},
-           "vulnerabilities": [{"cve": "CVE-X"}]}
+           "product_tree": {"branches": [{"category": "vendor", "name": "lwIP", "branches": [
+               {"category": "product_name", "name": "API", "branches": [
+                   {"category": "product_version_range", "name": ">=2.0.1|<=2.2.1", "product": {"name": "lwIP API", "product_id": "P1"}}]}]}]},
+           "vulnerabilities": [{"cve": "CVE-X"}, {"cve": "CVE-Y", "notes": [{"category": "summary", "text": "double free"}],
+                                                   "scores": [{"cvss_v3": {"baseScore": 8.8, "baseSeverity": "HIGH"}}]}]}
     monkeypatch.setattr(cisa, "advisories", lambda days=365, refresh=False: [doc])
     comps = [Component("core", "lwip", "2.1.2")]
     f = [{"id": "CVE-X", "component": "core:lwip@2.1.2", "source": "NVD"}]
     f, m = cisa.match(comps, f)
     assert f[0]["cisa"] == "ICSA-26-001-01" and "CISA ICS" in f[0]["source"]
-    assert m and m[0]["component"] == "core:lwip@2.1.2"
+    assert m and m[0]["component"] == "core:lwip@2.1.2" and m[0]["in_range"]
+    y = [x for x in f if x["id"] == "CVE-Y"]
+    assert y and y[0]["severity"] == "high" and y[0]["source"] == "CISA ICS"
+    assert cisa.in_range("2.1.2", "vers:intdot/>=2.0.1|<=2.2.1") and not cisa.in_range("2.2.2", ">=2.0.1|<=2.2.1")

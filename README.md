@@ -5,7 +5,7 @@
 SBOM, known vulnerabilities and evidence for the EU Cyber Resilience Act, for **ESP32 firmware** built with **PlatformIO / Arduino** or **ESP-IDF**.
 
 ```bash
-pip install mifsut-scan==3.1.0                                  # standard library only, no dependencies
+pip install mifsut-scan==3.2.0                                  # standard library only, no dependencies
 mifsut-scan path/to/project -o sbom.cdx.json                    # SBOM only, offline
 mifsut-scan path/to/project --check --report cra-report.md      # + vulnerabilities and a report
 ```
