@@ -2,7 +2,7 @@
 import argparse, datetime, json, os, sys
 from pathlib import Path
 
-from . import __version__, core, cyclonedx, espidf, linkmap, platformio, report, sbomin, vex as vexmod
+from . import __version__, core, cyclonedx, espidf, linkmap, platformio, report, sbomin, vex as vexmod, zephyr
 
 SEVERITY = ["low", "medium", "high", "critical"]
 
@@ -32,7 +32,9 @@ def build(root, env=None, overrides=None, core_dir=None):
         if not idf and "esp-idf" not in ov:
             notes.append("dependencies.lock has no idf version: use --core esp-idf=X.Y.Z")
         return comps + cc, notes
-    raise FileNotFoundError(f"no platformio.ini or dependencies.lock in {root}")
+    if (root / "west.yml").is_file():
+        return zephyr.collect(root)
+    raise FileNotFoundError(f"no platformio.ini, dependencies.lock or west.yml in {root}")
 
 
 def parse_core(values):
@@ -46,9 +48,9 @@ def parse_core(values):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="mifsut-scan", description="SBOM, known vulnerabilities and CRA evidence for ESP32 firmware "
-                                 "(PlatformIO/Arduino and ESP-IDF).")
-    ap.add_argument("project", nargs="?", default=".", help="folder with platformio.ini or dependencies.lock")
+    ap = argparse.ArgumentParser(prog="mifsut-scan", description="SBOM, known vulnerabilities and CRA evidence for embedded firmware "
+                                 "(PlatformIO/Arduino, ESP-IDF, Zephyr / nRF Connect SDK).")
+    ap.add_argument("project", nargs="?", default=".", help="folder with platformio.ini, dependencies.lock (ESP-IDF) or west.yml (Zephyr / nRF Connect SDK)")
     ap.add_argument("-o", "--output", default="-", help="CycloneDX JSON output (default stdout; '' to skip)")
     ap.add_argument("--env", help="only this PlatformIO environment")
     ap.add_argument("--strict", action="store_true", help="exit 1 if a dependency is declared without an exact version")

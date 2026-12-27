@@ -215,18 +215,7 @@ def verify(finding, component, refresh=False):
 # ---------- Espressif advisories on GitHub (ESP-IDF) ----------
 
 def espressif_advisories(refresh=False):
-    def fetch():
-        out, page = [], 1
-        while True:
-            d = _http(f"https://api.github.com/repos/espressif/esp-idf/security-advisories?per_page=100&page={page}&state=published")
-            if not d:
-                break
-            out += d
-            if len(d) < 100:
-                break
-            page += 1
-        return out
-    return _cached("espressif-esp-idf-advisories.json", fetch, refresh)
+    return github_advisories("espressif/esp-idf", refresh)
 
 
 def espressif_matches(idf_component, eol, refresh=False):
@@ -255,6 +244,72 @@ def espressif_matches(idf_component, eol, refresh=False):
         elif status is None and rows:
             unassessed.append({**base, "confidence": "not assessed by Espressif for this branch" + (" (end of life)" if eol else "")})
     return hits, unassessed
+
+
+# ---------- GitHub security advisories of a project with proper version ranges (Zephyr) ----------
+
+def range_ok(version, expr):
+    """'>= 2.3.0, < 4.5.0' / '<= 3.7.0' / '= 3.6.0' -> True if version is inside."""
+    ok = False
+    for alt in (expr or "").split("||"):
+        parts = [x.strip() for x in alt.split(",") if x.strip()]
+        if not parts:
+            continue
+        good = True
+        for part in parts:
+            m = re.match(r"(>=|<=|>|<|=)?\s*v?([\w.]+)", part)
+            if not m:
+                good = False
+                break
+            c = vcmp(version, m[2])
+            good &= {"=": c == 0, None: c == 0, ">=": c >= 0, "<=": c <= 0, ">": c > 0, "<": c < 0}[m[1]]
+        ok |= good
+    return ok
+
+
+def _gh_headers():
+    tok = os.environ.get("GITHUB_TOKEN")
+    return {"Authorization": f"Bearer {tok}"} if tok else None
+
+
+def _gh_pages(url):
+    """All pages of a GitHub list endpoint, following the Link: rel="next" header (cursor pagination)."""
+    out, seen = [], 0
+    while url and seen < 50:
+        req = urllib.request.Request(url, headers={**UA, **(_gh_headers() or {}), "Accept": "application/vnd.github+json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                out += json.loads(r.read().decode("utf-8"))
+                m = re.search(r'<([^>]+)>;\s*rel="next"', r.headers.get("Link") or "")
+                url = m[1] if m else None
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                break
+            raise Offline(f"{url.split('?')[0]}: {e}")
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise Offline(f"{url.split('?')[0]}: {e}")
+        seen += 1
+    return out
+
+
+def github_advisories(repo, refresh=False):
+    return _cached(f"ghsa-{repo.replace('/', '_')}.json",
+                   lambda: _gh_pages(f"https://api.github.com/repos/{repo}/security-advisories?per_page=100&state=published"), refresh)
+
+
+def ghsa_matches(component, repo, refresh=False):
+    hits = []
+    for a in github_advisories(repo, refresh):
+        for r in a.get("vulnerabilities") or []:
+            if range_ok(component.version, r.get("vulnerable_version_range") or ""):
+                hits.append({"id": a.get("cve_id") or a["ghsa_id"], "ghsa": a["ghsa_id"], "component": component.ref(),
+                             "source": f"GitHub advisory ({repo})", "url": a.get("html_url"),
+                             "severity": (a.get("severity") or "").lower() or None,
+                             "score": (a.get("cvss") or {}).get("score"), "description": a.get("summary", ""),
+                             "published": (a.get("published_at") or "")[:10], "fixed": r.get("patched_versions"),
+                             "confidence": "high"})
+                break
+    return hits
 
 
 # ---------- OSV (libraries) ----------
@@ -308,6 +363,12 @@ def check(components, eol_components=(), refresh=False, verify_git=True):
                 unassessed += un
             except Offline as e:
                 errors.append(f"NVD: {e}")
+        if c.name == "zephyr" and c.version and re.match(r"\d+\.\d+", c.version):
+            try:
+                for f in ghsa_matches(c, "zephyrproject-rtos/zephyr", refresh):
+                    merge(f)
+            except Offline as e:
+                errors.append(f"Zephyr advisories: {e}")
         if c.name == "esp-idf" and c.version:
             try:
                 hits, un = espressif_matches(c, c.ref() in eol_components, refresh)

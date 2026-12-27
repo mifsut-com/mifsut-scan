@@ -12,6 +12,7 @@ CPES = {
     "arduino-esp32": ["cpe:2.3:a:espressif:arduino-esp32"],
     "mbedtls": ["cpe:2.3:a:arm:mbed_tls", "cpe:2.3:a:trustedfirmware:mbed_tls"],
     "lwip": ["cpe:2.3:a:lwip_project:lwip"],
+    "zephyr": ["cpe:2.3:o:zephyrproject:zephyr"],
 }
 REPOS = {
     "esp-idf": "https://github.com/espressif/esp-idf",

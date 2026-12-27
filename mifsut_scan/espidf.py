@@ -23,7 +23,19 @@ def _scalar(v):
 
 def load_yaml(text):
     """Block-style YAML subset used by dependencies.lock: maps, lists, scalars, no anchors."""
-    lines = [l.rstrip() for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    def nocomment(l):  # drop " # comment" outside quotes
+        out, q = [], None
+        for i, ch in enumerate(l):
+            if q:
+                q = None if ch == q else q
+            elif ch in "'\"":
+                q = ch
+            elif ch == "#" and (i == 0 or l[i - 1] in " \t"):
+                break
+            out.append(ch)
+        return "".join(out).rstrip()
+    lines = [nocomment(l) for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    lines = [l for l in lines if l.strip()]
     pos = 0
 
     def indent(l):

@@ -237,3 +237,29 @@ def test_cisa_match(monkeypatch):
     y = [x for x in f if x["id"] == "CVE-Y"]
     assert y and y[0]["severity"] == "high" and y[0]["source"] == "CISA ICS"
     assert cisa.in_range("2.1.2", "vers:intdot/>=2.0.1|<=2.2.1") and not cisa.in_range("2.2.2", ">=2.0.1|<=2.2.1")
+
+
+def test_zephyr_west_manifest():
+    from mifsut_scan import zephyr
+    comps, notes = zephyr.collect(FIX / "zephyr_app", online=False)
+    by = {c.name: c for c in comps}
+    assert by["zephyr"].version == "3.7.0" and by["zephyr"].cpe
+    assert by["mbedtls"].version == "3.6.2" and by["mbedtls"].cpe
+    assert by["lvgl"].scope == "optional" and "branch" in by["lvgl"].note
+    assert by["hal_espressif"].scope == "required" and by["hal_espressif"].version == "87cd1b6a7d"
+
+
+def test_range_ok_and_zephyr_ghsa(monkeypatch):
+    assert vulns.range_ok("3.7.0", ">= 2.3.0, < 4.5.0") and not vulns.range_ok("4.5.0", ">= 2.3.0, < 4.5.0")
+    monkeypatch.setattr(vulns, "github_advisories", lambda repo, refresh=False: [
+        {"ghsa_id": "GHSA-x", "cve_id": "CVE-Z", "severity": "medium", "summary": "s", "html_url": "u",
+         "vulnerabilities": [{"vulnerable_version_range": ">= 4.4.0, < 4.4.3", "patched_versions": "4.4.3"},
+                             {"vulnerable_version_range": ">= 2.3.0, < 4.3.2", "patched_versions": "4.3.2"}]}])
+    hits = vulns.ghsa_matches(Component("core", "zephyr", "3.7.0"), "zephyrproject-rtos/zephyr")
+    assert hits and hits[0]["fixed"] == "4.3.2"
+
+
+def test_yaml_inline_comments():
+    from mifsut_scan.espidf import load_yaml
+    d = load_yaml("a:\n  b: v1  # note\n  c: 'x # not a comment'\n")
+    assert d["a"]["b"] == "v1" and d["a"]["c"] == "x # not a comment"
