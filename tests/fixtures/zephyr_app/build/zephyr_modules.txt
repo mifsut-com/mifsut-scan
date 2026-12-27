@@ -1,0 +1,2 @@
+"mbedtls":"/ws/modules/crypto/mbedtls":"/ws/zephyr/modules/mbedtls"
+"hal_espressif":"/ws/modules/hal/espressif":""
