@@ -37,9 +37,9 @@ def _http(url, data=None, headers=None, timeout=60):
     raise Offline(f"{url.split('?')[0]}: {last}")
 
 
-def _cached(name, fetch, refresh=False):
+def _cached(name, fetch, refresh=False, ttl=TTL):
     f = CACHE / name
-    if not refresh and f.is_file() and time.time() - f.stat().st_mtime < TTL:
+    if not refresh and f.is_file() and time.time() - f.stat().st_mtime < ttl:
         return json.loads(f.read_text())
     data = fetch()
     CACHE.mkdir(parents=True, exist_ok=True)

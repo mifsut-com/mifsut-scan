@@ -204,3 +204,30 @@ def test_old_vex_file_name_still_read(tmp_path, monkeypatch):
     (tmp_path / "fw-sbom.vex.json").write_text(json.dumps({"CVE-T": {"state": "not_affected", "justification": "code_not_present"}}))
     from mifsut_scan import cli
     assert cli.main([str(tmp_path), "--check", "-o", "", "--fail-on", "high"]) == 0
+
+
+def test_sbom_roundtrip(tmp_path):
+    from mifsut_scan import sbomin
+    comps, entries = platformio.collect(make_pio(tmp_path))
+    cc, notes, _ = core.core_components(entries)
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps(cyclonedx.bom("demo", comps + cc, None, notes)))
+    back, project, notes2 = sbomin.load(p)
+    by = {c.name: c for c in back}
+    assert project == "demo" and by["mbedtls"].version == "2.28.7" and by["mbedtls"].cpe
+    assert by["AsyncTCP"].transitive and any("END OF LIFE" in n for n in notes2)
+    assert "end of life" in (by["esp-idf"].note or "")
+
+
+def test_cisa_match(monkeypatch):
+    from mifsut_scan import cisa
+    doc = {"document": {"title": "lwIP stack", "tracking": {"id": "ICSA-26-001-01", "current_release_date": "2026-09-22T00:00:00Z"},
+                        "references": []},
+           "product_tree": {"branches": [{"name": "Savannah", "branches": [{"name": "lwIP", "product": {"name": "lwIP 2.1.3"}}]}]},
+           "vulnerabilities": [{"cve": "CVE-X"}]}
+    monkeypatch.setattr(cisa, "advisories", lambda days=365, refresh=False: [doc])
+    comps = [Component("core", "lwip", "2.1.2")]
+    f = [{"id": "CVE-X", "component": "core:lwip@2.1.2", "source": "NVD"}]
+    f, m = cisa.match(comps, f)
+    assert f[0]["cisa"] == "ICSA-26-001-01" and "CISA ICS" in f[0]["source"]
+    assert m and m[0]["component"] == "core:lwip@2.1.2"

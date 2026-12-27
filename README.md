@@ -5,7 +5,7 @@
 SBOM, known vulnerabilities and evidence for the EU Cyber Resilience Act, for **ESP32 firmware** built with **PlatformIO / Arduino** or **ESP-IDF**.
 
 ```bash
-pip install mifsut-scan==3.0.0                                  # standard library only, no dependencies
+pip install mifsut-scan==3.1.0                                  # standard library only, no dependencies
 mifsut-scan path/to/project -o sbom.cdx.json                    # SBOM only, offline
 mifsut-scan path/to/project --check --report cra-report.md      # + vulnerabilities and a report
 ```
@@ -64,6 +64,8 @@ The SBOM and the report are uploaded as an artifact and the report is added to t
 | `--vex FILE`, `--vex-template FILE` | read your decisions / write a file to fill in |
 | `--report FILE`, `--lang en\|es` | CRA report |
 | `--core esp-idf=5.1.4` | force a core version that cannot be resolved |
+| `--sbom FILE` | check an existing CycloneDX SBOM (yours or another tool's) instead of a project |
+| `--cisa` | with `--check`: also match CISA ICS advisories (CSAF); the first run downloads about a year of advisories |
 | `--map FILE` | linker map to use as evidence |
 | `--refresh`, `--no-git` | ignore the cache / skip the git-history check |
 

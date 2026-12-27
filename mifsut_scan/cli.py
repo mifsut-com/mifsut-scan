@@ -2,7 +2,7 @@
 import argparse, datetime, json, os, sys
 from pathlib import Path
 
-from . import __version__, core, cyclonedx, espidf, linkmap, platformio, report, vex as vexmod
+from . import __version__, core, cyclonedx, espidf, linkmap, platformio, report, sbomin, vex as vexmod
 
 SEVERITY = ["low", "medium", "high", "critical"]
 
@@ -59,6 +59,8 @@ def main(argv=None):
     ap.add_argument("--report", help="write a Markdown report for the CRA technical file")
     ap.add_argument("--lang", default="en", choices=["en", "es"], help="report language")
     ap.add_argument("--core", action="append", metavar="NAME=VERSION", help="force arduino-esp32=… or esp-idf=… if it cannot be resolved")
+    ap.add_argument("--sbom", help="check an existing CycloneDX SBOM instead of a project folder")
+    ap.add_argument("--cisa", action="store_true", help="with --check: also match CISA ICS advisories (first run downloads ~1 year of advisories)")
     ap.add_argument("--map", help="linker map file (default: .pio/build/*/firmware.map or build/*.map)")
     ap.add_argument("--refresh", action="store_true", help="ignore the 24 h cache of vulnerability data")
     ap.add_argument("--no-git", action="store_true", help="do not check fix commits in git history")
@@ -68,8 +70,12 @@ def main(argv=None):
     root = Path(a.project)
     core_dir = os.environ.get("PLATFORMIO_CORE_DIR") or str(Path.home() / ".platformio")
     try:
-        comps, notes = build(root, a.env, parse_core(a.core), core_dir)
-    except FileNotFoundError as e:
+        if a.sbom:
+            comps, project, notes = sbomin.load(a.sbom)
+        else:
+            comps, notes = build(root, a.env, parse_core(a.core), core_dir)
+            project = root.resolve().name
+    except (FileNotFoundError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
 
@@ -79,9 +85,17 @@ def main(argv=None):
         from . import vulns
         eol = [c.ref() for c in comps if c.note and "end of life" in c.note]
         findings, unassessed, errors = vulns.check(comps, eol, refresh=a.refresh, verify_git=not a.no_git)
-        sources = ["NVD (CPE)", "Espressif security advisories (GitHub)", "OSV.dev"] + ([] if a.no_git else ["git history (fix commits)"])
+        mentions = []
+        if a.cisa:
+            from . import cisa
+            try:
+                findings, mentions = cisa.match(comps, findings, refresh=a.refresh)
+            except vulns.Offline as e:
+                errors.append(f"CISA ICS: {e}")
+        sources = (["NVD (CPE)", "Espressif security advisories (GitHub)", "OSV.dev"] + ([] if a.no_git else ["git history (fix commits)"])
+                   + (["CISA ICS advisories (CSAF)"] if a.cisa else []))
         sources = [f"{s} — {datetime.date.today().isoformat()}" for s in sources]
-        maps = [Path(a.map)] if a.map else linkmap.find_maps(root)
+        maps = [Path(a.map)] if a.map else ([] if a.sbom else linkmap.find_maps(root))
         sizes = linkmap.linked_bytes(maps[0]) if maps else {}
         if maps:
             map_info = f"{maps[0].name}, {datetime.datetime.fromtimestamp(maps[0].stat().st_mtime).date().isoformat()}"
@@ -92,7 +106,7 @@ def main(argv=None):
                 sugg[(f["component"], f["id"])] = s
                 if f in unassessed:
                     f["suggestion"] = s
-        vex_path = Path(a.vex) if a.vex else root / "mifsut-scan.vex.json"
+        vex_path = Path(a.vex) if a.vex else (Path(a.sbom).parent if a.sbom else root) / "mifsut-scan.vex.json"
         if not a.vex and not vex_path.is_file() and (root / "fw-sbom.vex.json").is_file():
             vex_path = root / "fw-sbom.vex.json"  # name used up to v2 (fw-sbom)
         decisions = {}
@@ -116,14 +130,14 @@ def main(argv=None):
                 u["description"] = f"[{s['feature']}: {s['bytes']} bytes linked] " + (u.get("description") or "")
 
     if a.output != "":
-        doc = cyclonedx.bom(root.resolve().name, comps, findings, notes)
+        doc = cyclonedx.bom(project, comps, findings, notes)
         text = json.dumps(doc, indent=2, ensure_ascii=False)
         if a.output == "-":
             print(text)
         else:
             Path(a.output).write_text(text + "\n", encoding="utf-8")
     if a.report:
-        Path(a.report).write_text(report.render(root.resolve().name, comps, findings, unassessed, notes, sources, a.lang, map_info),
+        Path(a.report).write_text(report.render(project, comps, findings, unassessed, notes, sources, a.lang, map_info, mentions if findings is not None else None),
                                   encoding="utf-8")
     if a.vex_template:
         Path(a.vex_template).write_text(json.dumps(vexmod.template(findings), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

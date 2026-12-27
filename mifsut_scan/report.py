@@ -41,6 +41,9 @@ T = {
             "The map file is the one found in the build folder: rebuild before relying on it.",
         ],
         "suggest": "Suggestion", "none": "None.",
+        "cisa": "CISA ICS advisories that mention these components",
+        "cisa_txt": "Industrial (ICS) advisories from CISA whose affected products name a component of this firmware. "
+                    "They are about other vendors' products, so read them to see whether the same flaw reaches yours.",
     },
     "es": {
         "title": "Informe de componentes y vulnerabilidades del firmware",
@@ -79,6 +82,9 @@ T = {
             "El mapa es el que había en la carpeta de compilación: vuelve a compilar antes de fiarte de él.",
         ],
         "suggest": "Sugerencia", "none": "Ninguna.",
+        "cisa": "Avisos industriales de CISA que mencionan estos componentes",
+        "cisa_txt": "Avisos ICS de CISA cuyos productos afectados incluyen un componente de este firmware. Son de productos "
+                    "de otros fabricantes: léelos para ver si el mismo fallo llega al tuyo.",
     },
 }
 
@@ -91,7 +97,7 @@ def _row(*cells):
     return "| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in cells) + " |"
 
 
-def render(project, comps, findings, unassessed, notes, sources, lang="es", map_info=None):
+def render(project, comps, findings, unassessed, notes, sources, lang="es", map_info=None, mentions=None):
     t = T.get(lang, T["en"])
     now = datetime.date.today().isoformat()
     envs = sorted({e for c in comps for e in c.envs})
@@ -147,6 +153,10 @@ def render(project, comps, findings, unassessed, notes, sources, lang="es", map_
                                        + f": {f['analysis'].get('detail') or ''} — " if f.get("analysis") else "")
                 + f"{f.get('source')}: {(f.get('description') or '')[:120]}")
 
+    if mentions:
+        L += ["", f"## {t['cisa']}", "", t["cisa_txt"], "", "| | | | |", "|---|---|---|---|"]
+        for m in mentions[:50]:
+            L.append(_row(f"[{m['advisory']}]({m['url']})", m["date"], _short(m["component"]), m["title"][:120]))
     status = {"sbom": "yes" if not loose else "partial",
               "triage": "yes" if not triage else "no",
               "exploitable": "no" if (expl or triage) else "yes",
