@@ -66,6 +66,8 @@ def vulnerability(f):
         an = {"state": a["state"]}
         if a.get("justification"):
             an["justification"] = a["justification"]
+        if a.get("response"):
+            an["response"] = list(a["response"])
         detail = "; ".join(x for x in (a.get("detail"), a.get("suggestion"), f"by {a.get('by')}" if a.get("by") else None) if x)
         if detail:
             an["detail"] = detail

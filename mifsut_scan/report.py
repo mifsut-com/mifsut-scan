@@ -145,7 +145,8 @@ def render(project, comps, findings, unassessed, notes, sources, lang="es", map_
                                                           f"{t['suggest']}: {f['analysis']['suggestion']}" if f["analysis"].get("suggestion") else None,
                                                           (f.get("description") or "")[:140]) if x))
     if expl:
-        L += ["", f"## {t['exploit']}", ""] + vtable(expl, lambda f: f["analysis"].get("detail") or "")
+        L += ["", f"## {t['exploit']}", ""] + vtable(expl, lambda f: (f"[{', '.join(f['analysis']['response'])}] " if f["analysis"].get("response") else "")
+                                                     + (f["analysis"].get("detail") or ""))
     L += ["", f"## {t['notaff']}", ""] + vtable(notaff, lambda f: f"{f['analysis'].get('justification') or ''}: {f['analysis'].get('detail') or ''}")
     L += ["", f"## {t['fp']}", ""] + vtable(fp, lambda f: f["analysis"].get("detail") or "")
     L += ["", f"## {t['unassessed']}", "", t["unassessed_txt"], ""]

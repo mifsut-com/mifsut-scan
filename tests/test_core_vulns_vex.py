@@ -285,3 +285,20 @@ def test_linkmap_plain_objects(tmp_path):
     assert sizes["obj:./Middlewares/Third_Party/LwIP/src/core/tcp_in.o"] == 0x800
     s = linkmap.suggest({"description": "lwIP MQTT client out-of-bounds write"}, sizes)
     assert s and s["feature"] == "MQTT client" and s["bytes"] == 0
+
+
+def test_vex_response(tmp_path):
+    p = tmp_path / "v.json"
+    p.write_text(json.dumps({"CVE-W": {"state": "exploitable", "response": "workaround_available", "detail": "opened on demand"}}))
+    d = vex.load(p)
+    assert d["CVE-W"]["response"] == ["workaround_available"]
+    fs = [{"id": "CVE-W", "component": "framework:arduino-esp32@2.0.17", "source": "NVD"}]
+    vex.analyse(fs, d, {})
+    v = cyclonedx.vulnerability(fs[0])
+    assert v["analysis"]["state"] == "exploitable" and v["analysis"]["response"] == ["workaround_available"]
+    p.write_text(json.dumps({"CVE-W": {"state": "exploitable", "response": "pray"}}))
+    try:
+        vex.load(p)
+        assert False
+    except ValueError:
+        pass

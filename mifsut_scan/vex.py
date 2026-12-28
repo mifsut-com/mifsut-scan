@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 STATES = {"resolved", "resolved_with_pedigree", "exploitable", "in_triage", "false_positive", "not_affected"}
+RESPONSES = {"can_not_fix", "will_not_fix", "update", "rollback", "workaround_available"}
 JUSTIFICATIONS = {"code_not_present", "code_not_reachable", "requires_configuration", "requires_dependency",
                   "requires_environment", "protected_by_compiler", "protected_at_runtime",
                   "protected_at_perimeter", "protected_by_mitigating_control"}
@@ -28,13 +29,13 @@ def load(path):
             for af in v.get("affects", []):
                 comp = af.get("ref")
             out[v["id"]] = {"state": a.get("state"), "justification": a.get("justification"),
-                            "detail": a.get("detail"), "component": comp}
+                            "detail": a.get("detail"), "response": a.get("response"), "component": comp}
     elif isinstance(data, dict):
         for k, v in data.items():
             if k.startswith("$"):
                 continue
             out[k] = {"state": v.get("state"), "justification": v.get("justification"),
-                      "detail": v.get("detail"), "component": v.get("component")}
+                      "detail": v.get("detail"), "response": v.get("response"), "component": v.get("component")}
     else:
         raise ValueError("VEX file must be a JSON object")
     for k, v in out.items():
@@ -42,6 +43,11 @@ def load(path):
             raise ValueError(f"{k}: unknown state {v['state']!r} (use one of {', '.join(sorted(STATES))})")
         if v["justification"] and v["justification"] not in JUSTIFICATIONS:
             raise ValueError(f"{k}: unknown justification {v['justification']!r}")
+        if isinstance(v.get("response"), str):
+            v["response"] = [v["response"]]
+        bad = [r for r in v.get("response") or [] if r not in RESPONSES]
+        if bad:
+            raise ValueError(f"{k}: unknown response {bad[0]!r} (use {', '.join(sorted(RESPONSES))})")
     return out
 
 
