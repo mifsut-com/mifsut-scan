@@ -263,3 +263,25 @@ def test_yaml_inline_comments():
     from mifsut_scan.espidf import load_yaml
     d = load_yaml("a:\n  b: v1  # note\n  c: 'x # not a comment'\n")
     assert d["a"]["b"] == "v1" and d["a"]["c"] == "x # not a comment"
+
+
+def test_stm32cube_vendored():
+    from mifsut_scan import vendored
+    comps, notes = vendored.collect(FIX / "stm32_app")
+    by = {c.name: c for c in comps}
+    assert by["freertos"].version == "10.3.1" and by["freertos"].cpe
+    assert by["lwip"].version == "2.1.2" and by["stm32f4xx-hal-driver"].version == "1.8.3"
+    assert by["fatfs"].version == "r0.12c" and by["fatfs"].scope == "optional"  # FATFS not enabled in the .ioc
+    assert "FW_F4 V1.27.1" in by["stm32f4xx-hal-driver"].note and any("STM32F407" in n for n in notes)
+    assert vcmp("r0.12c", "r0.13") < 0
+
+
+def test_linkmap_plain_objects(tmp_path):
+    m = tmp_path / "app.map"
+    m.write_text("Linker script and memory map\n.text           0x08000000     0x2000\n"
+                 " .text.tcp_input\n                0x08000100      0x800 ./Middlewares/Third_Party/LwIP/src/core/tcp_in.o\n"
+                 " .text.x        0x08000900      0x100 ./Core/Src/main.o\n")
+    sizes = linkmap.linked_bytes(m)
+    assert sizes["obj:./Middlewares/Third_Party/LwIP/src/core/tcp_in.o"] == 0x800
+    s = linkmap.suggest({"description": "lwIP MQTT client out-of-bounds write"}, sizes)
+    assert s and s["feature"] == "MQTT client" and s["bytes"] == 0

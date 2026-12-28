@@ -12,7 +12,7 @@ def exact(v):
 
 def vtuple(v):
     """'v4.4.7' -> (4, 4, 7); suffixes are ignored. Empty tuple if there is no number."""
-    m = re.match(r"v?(\d+(?:\.\d+)*)", (v or "").strip())
+    m = re.match(r"[A-Za-z]*(\d+(?:\.\d+)*)", (v or "").strip())  # v1.2, R0.15 (FatFs), 3.6.2-ncs2
     return tuple(int(x) for x in m[1].split(".")) if m else ()
 
 

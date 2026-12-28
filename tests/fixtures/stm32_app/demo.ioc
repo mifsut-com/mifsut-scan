@@ -1,0 +1,5 @@
+Mcu.IP0=FREERTOS
+Mcu.IP1=LWIP
+Mcu.Name=STM32F407VGTx
+ProjectManager.FirmwarePackage=STM32Cube FW_F4 V1.27.1
+MxCube.Version=6.10.0

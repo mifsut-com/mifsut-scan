@@ -2,7 +2,7 @@
 import argparse, datetime, json, os, sys
 from pathlib import Path
 
-from . import __version__, core, cyclonedx, espidf, linkmap, platformio, report, sbomin, vex as vexmod, zephyr
+from . import __version__, core, cyclonedx, espidf, linkmap, platformio, report, sbomin, vendored, vex as vexmod, zephyr
 
 SEVERITY = ["low", "medium", "high", "critical"]
 
@@ -34,7 +34,9 @@ def build(root, env=None, overrides=None, core_dir=None):
         return comps + cc, notes
     if (root / "west.yml").is_file():
         return zephyr.collect(root)
-    raise FileNotFoundError(f"no platformio.ini, dependencies.lock or west.yml in {root}")
+    if vendored.looks_vendored(root):
+        return vendored.collect(root)
+    raise FileNotFoundError(f"no platformio.ini, dependencies.lock, west.yml or STM32Cube project (.ioc, Drivers/, Middlewares/) in {root}")
 
 
 def parse_core(values):
@@ -50,7 +52,7 @@ def parse_core(values):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="mifsut-scan", description="SBOM, known vulnerabilities and CRA evidence for embedded firmware "
                                  "(PlatformIO/Arduino, ESP-IDF, Zephyr / nRF Connect SDK).")
-    ap.add_argument("project", nargs="?", default=".", help="folder with platformio.ini, dependencies.lock (ESP-IDF) or west.yml (Zephyr / nRF Connect SDK)")
+    ap.add_argument("project", nargs="?", default=".", help="folder with platformio.ini, dependencies.lock (ESP-IDF), west.yml (Zephyr / nRF Connect SDK) or an STM32Cube project")
     ap.add_argument("-o", "--output", default="-", help="CycloneDX JSON output (default stdout; '' to skip)")
     ap.add_argument("--env", help="only this PlatformIO environment")
     ap.add_argument("--strict", action="store_true", help="exit 1 if a dependency is declared without an exact version")

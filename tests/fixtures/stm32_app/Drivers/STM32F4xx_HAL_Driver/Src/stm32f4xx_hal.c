@@ -1,0 +1,3 @@
+#define __STM32F4xx_HAL_VERSION_MAIN   (0x01U)
+#define __STM32F4xx_HAL_VERSION_SUB1   (0x08U)
+#define __STM32F4xx_HAL_VERSION_SUB2   (0x03U)

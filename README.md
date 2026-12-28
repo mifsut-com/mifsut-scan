@@ -2,10 +2,10 @@
 
 *Formerly `fw-sbom` (renamed in v3.0.0: command `mifsut-scan`, VEX file `mifsut-scan.vex.json`; the old VEX file name still works).*
 
-SBOM, known vulnerabilities and evidence for the EU Cyber Resilience Act, for **embedded firmware**: ESP32 with **PlatformIO / Arduino** or **ESP-IDF**, and **Zephyr / nRF Connect SDK** (west manifests).
+SBOM, known vulnerabilities and evidence for the EU Cyber Resilience Act, for **embedded firmware**: ESP32 with **PlatformIO / Arduino** or **ESP-IDF**, **Zephyr / nRF Connect SDK** (west manifests) and **STM32Cube** / bare-metal projects with the libraries copied into the tree.
 
 ```bash
-pip install mifsut-scan==3.3.0                                  # standard library only, no dependencies
+pip install mifsut-scan==3.4.0                                  # standard library only, no dependencies
 mifsut-scan path/to/project -o sbom.cdx.json                    # SBOM only, offline
 mifsut-scan path/to/project --check --report cra-report.md      # + vulnerabilities and a report
 ```
@@ -20,6 +20,7 @@ Why: the CRA (Regulation (EU) 2024/2847, Annex I part II) requires manufacturers
 - `platformio.ini` (`platform`, `framework`, `lib_deps`, `extends`, `${section.key}`) and the **exact versions PlatformIO installed** in `.pio/libdeps`, including **transitive libraries** from each `library.json`.
 - **The Espressif core that ends up in the firmware:** PlatformIO platform → arduino-esp32 → ESP-IDF → mbedTLS / lwIP. For example, `espressif32@6.12.0` ships arduino-esp32 2.0.17, which is built on ESP-IDF 4.4.7 with mbedTLS 2.28.7 and lwIP 2.1.2. The mapping lives in `mifsut_scan/data/core_map.json` (generated from public release data by `tools/build_core_map.py`).
 - **ESP-IDF projects** from `dependencies.lock` of the IDF Component Manager: no ESP-IDF install and no build needed, so it runs in any CI.
+- **STM32Cube and other bare-metal / RTOS projects** with the third-party code copied into the tree: versions read from the vendored sources themselves (FreeRTOS, lwIP, mbedTLS, FatFs, STM32 HAL, CMSIS, cJSON, wolfSSL, littlefs, TinyUSB), plus the MCU, firmware package and enabled middlewares from the STM32CubeMX `.ioc` (a middleware copied in but not enabled is marked optional). Linker maps of STM32CubeIDE/Make builds (plain object files) also count as evidence.
 - **Zephyr and nRF Connect SDK projects** from `west.yml`: follows `import:` into the SDK and Zephyr manifests (local west workspace, or GitHub at the pinned revision), lists Zephyr and every module with its revision, reads the mbedTLS version from its header at the pinned commit, and keeps only the modules in `build/zephyr_modules.txt` when a build folder exists. Zephyr is matched against the NVD and Zephyr's GitHub security advisories. For Nordic's Zephyr fork, upstream ranges may flag issues Nordic already backported: the SBOM says so.
 - Dependencies declared without an exact version (`--strict` fails the build on them).
 

@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mifsut-scan"
 dynamic = ["version"]
-description = "SBOM (CycloneDX), known vulnerabilities and CRA evidence for embedded firmware: ESP32 (PlatformIO/Arduino, ESP-IDF) and Zephyr / nRF Connect SDK"
+description = "SBOM (CycloneDX), known vulnerabilities and CRA evidence for embedded firmware: ESP32 (PlatformIO/Arduino, ESP-IDF), Zephyr / nRF Connect SDK and STM32Cube"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "MIFSUT", email = "hola@mifsut.com" }]
-keywords = ["sbom", "cyclonedx", "esp32", "platformio", "esp-idf", "zephyr", "nrf-connect-sdk", "cyber-resilience-act", "cra", "vex", "firmware"]
+keywords = ["sbom", "cyclonedx", "esp32", "platformio", "esp-idf", "zephyr", "nrf-connect-sdk", "stm32", "stm32cube", "freertos", "cyber-resilience-act", "cra", "vex", "firmware"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Security",
